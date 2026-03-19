@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>打气球小游戏</title>
+    <style>
+        /* 全局样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background-color: lightblue;
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        /* 游戏容器 */
+        .game-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+        }
+        
+        /* 游戏信息栏 */
+        .game-info {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 100;
+        }
+        
+        /* 分数显示 */
+        .score {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 10px 20px;
+            border-radius: 20px;
+        }
+        
+        /* 生命显示 */
+        .lives {
+            display: flex;
+            gap: 10px;
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 10px 20px;
+            border-radius: 20px;
+        }
+        
+        .life {
+            color: red;
+            font-size: 24px;
+        }
+        
+        /* 气球样式 */
+        .balloon {
+            position: absolute;
+            width: 60px;
+            height: 80px;
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+        
+        /* 气球绳子 */
+        .balloon::after {
+            content: '';
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 20px;
+            background-color: #333;
+        }
+        
+        /* 游戏结束弹窗 */
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: white;
+            padding: 40px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+            z-index: 200;
+            display: none;
+        }
+        
+        .game-over h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .final-score {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            color: #333;
+        }
+        
+        .restart-btn {
+            padding: 12px 24px;
+            font-size: 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        
+        .restart-btn:hover {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <!-- 游戏信息 -->
+        <div class="game-info">
+            <div class="score">分数: <span id="score">0</span></div>
+            <div class="lives" id="lives">
+                <span class="life">❤</span>
+                <span class="life">❤</span>
+                <span class="life">❤</span>
+            </div>
+        </div>
+        
+        <!-- 游戏结束弹窗 -->
+        <div class="game-over" id="gameOver">
+            <h2>游戏结束</h2>
+            <div class="final-score">你的得分: <span id="finalScore">0</span></div>
+            <button class="restart-btn" onclick="restartGame()">重新开始</button>
+        </div>
+    </div>
+    
+    <script>
+        // 游戏变量
+        let score = 0;
+        let lives = 3;
+        let balloons = [];
+        let gameInterval;
+        let balloonInterval;
+        
+        // 气球颜色
+        const balloonColors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD', '#98D8C8'];
+        
+        // 初始化游戏
+        function initGame() {
+            // 重置游戏状态
+            score = 0;
+            lives = 3;
+            balloons = [];
+            
+            // 更新显示
+            document.getElementById('score').textContent = score;
+            updateLivesDisplay();
+            
+            // 隐藏游戏结束弹窗
+            document.getElementById('gameOver').style.display = 'none';
+            
+            // 清除现有气球
+            const existingBalloons = document.querySelectorAll('.balloon');
+            existingBalloons.forEach(balloon => balloon.remove());
+            
+            // 开始生成气球
+            balloonInterval = setInterval(generateBalloon, 2000);
+            
+            // 开始游戏循环
+            gameInterval = setInterval(gameLoop, 50);
+        }
+        
+        // 生成气球
+        function generateBalloon() {
+            const balloon = document.createElement('div');
+            balloon.className = 'balloon';
+            
+            // 随机位置
+            const left = Math.random() * (window.innerWidth - 60);
+            balloon.style.left = left + 'px';
+            balloon.style.bottom = '-80px';
+            
+            // 随机颜色
+            const color = balloonColors[Math.floor(Math.random() * balloonColors.length)];
+            balloon.style.backgroundColor = color;
+            
+            // 添加点击事件
+            balloon.addEventListener('click', function() {
+                popBalloon(balloon);
+            });
+            
+            // 添加到游戏容器
+            document.querySelector('.game-container').appendChild(balloon);
+            
+            // 添加到气球数组
+            balloons.push({
+                element: balloon,
+                x: left,
+                y: -80,
+                speed: Math.random() * 30 + 30, // 二十倍速度上浮
+                sway: 0, // 左右晃动
+                swaySpeed: Math.random() * 0.1 + 0.05 // 增加晃动速度
+            });
+        }
+        
+        // 游戏主循环
+        function gameLoop() {
+            // 更新气球位置
+            for (let i = balloons.length - 1; i >= 0; i--) {
+                const balloon = balloons[i];
+                
+                // 向上移动
+                balloon.y += balloon.speed;
+                
+                // 左右晃动
+                balloon.sway += balloon.swaySpeed;
+                const swayX = Math.sin(balloon.sway) * 5;
+                
+                // 更新位置
+                balloon.element.style.bottom = balloon.y + 'px';
+                balloon.element.style.transform = `translateX(${swayX}px)`;
+                
+                // 检查是否逃出屏幕
+                if (balloon.y > window.innerHeight) {
+                    loseLife();
+                    removeBalloon(i);
+                }
+            }
+        }
+        
+        // 击破气球
+        function popBalloon(balloonElement) {
+            // 播放爆破动画
+            balloonElement.style.transform = 'scale(1.2)';
+            balloonElement.style.opacity = '0';
+            
+            // 增加分数
+            score += 10;
+            document.getElementById('score').textContent = score;
+            
+            // 移除气球
+            setTimeout(() => {
+                const index = balloons.findIndex(b => b.element === balloonElement);
+                if (index !== -1) {
+                    removeBalloon(index);
+                }
+            }, 300);
+        }
+        
+        // 移除气球
+        function removeBalloon(index) {
+            if (balloons[index]) {
+                balloons[index].element.remove();
+                balloons.splice(index, 1);
+            }
+        }
+        
+        // 失去生命
+        function loseLife() {
+            lives--;
+            updateLivesDisplay();
+            
+            // 检查游戏是否结束
+            if (lives <= 0) {
+                gameOver();
+            }
+        }
+        
+        // 更新生命显示
+        function updateLivesDisplay() {
+            const livesElement = document.getElementById('lives');
+            livesElement.innerHTML = '';
+            
+            for (let i = 0; i < lives; i++) {
+                const life = document.createElement('span');
+                life.className = 'life';
+                life.textContent = '❤';
+                livesElement.appendChild(life);
+            }
+        }
+        
+        // 游戏结束
+        function gameOver() {
+            // 清除定时器
+            clearInterval(gameInterval);
+            clearInterval(balloonInterval);
+            
+            // 显示游戏结束弹窗
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+        
+        // 重新开始游戏
+        function restartGame() {
+            initGame();
+        }
+        
+        // 初始化游戏
+        window.onload = initGame;
+    </script>
+</body>
+</html>
